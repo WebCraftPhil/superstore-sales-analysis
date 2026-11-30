@@ -1,135 +1,112 @@
 # Superstore Sales Analysis
 
-Practical retail sales analysis project focused on business decisions, not just charts.  
-I used Python and notebook workflows to identify where revenue is concentrated, where demand changes across the year, and where teams could improve planning and pricing.
+**Where a $2.26M retailer makes its money, when it makes it, and where its growth is really coming from.**
 
-## Executive Summary
+[Live Tableau dashboard](https://public.tableau.com/app/profile/phil.greene/viz/SuperstoreDataViz_17947709580860/Sheet6) · [Case study](docs/case_study.md) · [Notebooks](notebooks/) · [SQL](sql/key_metrics.sql)
 
-This project analyzes multi-year Superstore order data to answer common questions a business team would ask:
+## TL;DR
 
-- What is driving total revenue?
-- Which customer groups matter most?
-- When does demand typically rise or slow down?
-- Where should operations and marketing focus first?
+- **Four months make the year.** September to December bring in **52%** of annual sales; January and February bring in just **7%**. Q4 alone is **38.5%**.
+- **The biggest segment is the slowest-growing one.** Consumer is half of revenue, but grew only **+25%** from 2015 to 2018. Corporate grew **+85%** and Home Office **+77%**.
+- **The business is growing.** Sales rose **50%** in four years ($480K in 2015 to $722K in 2018, about 15% a year), after a 4% dip in 2016.
 
-The result is a set of clean, reusable outputs in `data/processed/` plus notebook-based analysis that can be used in Excel or Tableau.
+![Monthly sales trend](visuals/monthly_sales_trend.png)
 
-## Business Problem
+## The business question
 
-Retail teams often have data, but not a clear story.  
-The goal here was to turn raw order-level records into actionable direction for inventory planning, segment strategy, and performance review.
+A retail team wants to plan next year's inventory, marketing and staffing. They need to know:
 
-## Dataset Overview
+1. Which products, customers and regions drive revenue?
+2. When does demand rise and fall?
+3. Where is growth coming from, and is fulfillment keeping up?
+
+## Data
 
 | Item | Details |
 |---|---|
-| Dataset | Superstore sales data (portfolio dataset) |
-| Scope | Multi-year U.S. retail orders |
-| Core fields | Order Date, Ship Date, Category, Sub-Category, Segment, Region, Sales, Profit |
-| Main outputs | Aggregated CSVs by category, segment, and month |
+| Source | `data/raw/superstore.csv` (Superstore sample retail dataset) |
+| Scope | 9,800 order lines = 4,922 orders from 793 U.S. customers, Jan 2015 to Dec 2018 |
+| Core fields | Order Date, Ship Date, Ship Mode, Segment, Region, State, Category, Sub-Category, Sales |
+| Not included | Profit, Quantity, Discount (so this project makes no margin claims) |
 
-## Key Business Questions
+**Data quality note:** the source dates are DD/MM/YYYY (`08/11/2017` is 8 Nov 2017). An earlier version of this project parsed them month-first, which silently scrambled the monthly trend and produced impossible shipping delays. I caught it, switched every parser to `dayfirst=True`, and regenerated every output.
 
-- Which categories and customer segments contribute most to sales?
-- How does monthly demand shift over time?
-- What periods should inventory and campaign planning prioritize?
-- Where should deeper profitability analysis happen next?
+## Approach
 
-## Key Metrics Analyzed
+1. **Clean:** parse dates day-first, validate there are no missing or negative delays, compute shipping delay per order.
+2. **Aggregate:** sales by category, sub-category, segment, region, state and month (outputs in `data/processed/`).
+3. **Analyze:** year-over-year growth by segment and region, monthly seasonality, customer concentration, and shipping delay by mode (with a Spearman test for order total vs. delay).
+4. **Check in SQL:** `sql/key_metrics.sql` rebuilds the headline sales, growth, seasonality, segment, region, shipping and customer numbers with CTEs and window functions, and the results match the Python analysis (saved output in `sql/key_metrics_output.txt`).
+5. **Communicate:** charts, two shipping summary slides (`visuals/slide_01.png`, `visuals/slide_02.png`, also as `visuals/slides.pdf`) and a live Tableau dashboard.
 
-Based on processed outputs in `data/processed/`:
+## Findings
 
-- **Total sales analyzed:** **$2.26M**
-- **Sales mix by category:**
-  - Technology: **$827K** (36.6%)
-  - Furniture: **$729K** (32.2%)
-  - Office Supplies: **$705K** (31.2%)
-- **Sales mix by segment:**
-  - Consumer: **$1.15M** (50.8%)
-  - Corporate: **$688K** (30.4%)
-  - Home Office: **$425K** (18.8%)
-- **Monthly seasonality signal:**
-  - Highest month in the dataset: **Feb 2017 ($42.97K)**
-  - Lowest month in the dataset: **Mar 2015 ($6.72K)**
+1. **Demand is concentrated in the back half of the year.**
+   Sep to Dec = 52% of sales; Nov alone is 15.5%. The peak month was Nov 2018 ($117.9K); the low was Feb 2015 ($4.5K).
 
-## Key Findings
+2. **Growth is coming from business customers, not consumers.**
+   Consumer is still the largest segment ($1.15M, 50.8%), but from 2015 to 2018 it grew +25%, while Corporate grew +85% and Home Office +77%.
 
-1. **Consumer drives most revenue.**  
-   Roughly half of all sales come from Consumer customers, which makes this segment the most direct lever for top-line impact.
+3. **Revenue leans on a few places and product lines.**
+   West and East = 61% of sales. California and New York alone = 33%. Phones and Chairs = 29%. The South is the smallest region (17%) and the slowest-growing (+18% since 2015).
 
-2. **Revenue is fairly balanced across categories, with Technology leading.**  
-   Technology is first, but Furniture and Office Supplies are close enough that planning cannot rely on one category alone.
+4. **Customers come back.**
+   98% of the 793 customers ordered more than once (median 6 orders). The top 20% of customers account for 48% of sales, so revenue is not dependent on a handful of big accounts.
 
-3. **Sales are seasonal, not flat.**  
-   Monthly results show clear swings, so inventory and campaign timing should follow demand cycles instead of fixed monthly assumptions.
+5. **Shipping is reliable.**
+   Every order shipped in 0 to 7 days (median 4). 60% of orders go Standard Class (median 5 days). Larger orders do not ship slower (Spearman correlation between order total and delay: -0.01, p = 0.36).
 
-4. **The dataset supports operational decision-making, not only reporting.**  
-   Aggregated outputs make it easier to connect category and segment trends to practical actions in marketing, pricing, and supply planning.
-
-## Business Impact
-
-This analysis gives a junior-analyst-style decision pack that a manager can use quickly:
-
-- **Planning:** prioritize inventory around historically stronger months instead of spreading stock evenly.
-- **Commercial focus:** align promotions to the Consumer segment for broader reach while keeping targeted offers for Corporate accounts.
-- **Performance tracking:** monitor category mix month over month to catch early shifts in demand.
-- **Operational alignment:** use recurring trends to coordinate marketing, fulfillment, and purchasing decisions from one data view.
+![Sales by category](visuals/sales_by_category.png)
+![Shipping delay by mode](visuals/shipping_delay_boxplot.png)
 
 ## Recommendations
 
-- Build monthly planning targets by category and segment using the processed outputs as a baseline.
-- Add profitability by sub-category and region to pair revenue growth with margin protection.
-- Add a simple KPI dashboard in Tableau with filters for month, segment, and category.
-- Document a recurring review cadence so analysis can support ongoing decisions, not one-time reporting.
+1. **Plan the year around Sep to Dec.** Lock inventory and campaign calendars by August, since those four months carry over half of revenue.
+2. **Build a business-customer offer.** Corporate and Home Office are growing three times faster than Consumer; a volume or account-based offer targets the fastest-growing revenue.
+3. **Protect the core.** Phones and Chairs in California and New York are the largest single exposure; keep them in stock through Q4.
+4. **Review the South before spending more there.** It is the smallest region and the slowest-growing.
+5. **Add margin next.** Bring in the full Superstore export with Profit to confirm these sales wins are not margin losses.
 
-## Tools Used
+## Tools and skills
 
-- Python (`pandas`, `matplotlib`, `seaborn`)
-- Jupyter Notebooks
-- CSV exports for Excel-friendly review
-- Tableau-ready aggregated datasets
+- **SQL:** CTEs, date parsing, CASE pivots and window functions (LAG, NTILE, ROW_NUMBER, SUM OVER) in `sql/key_metrics.sql`, run on SQLite
+- **Python:** pandas (cleaning, groupby aggregation, time series), matplotlib and seaborn (charts), scipy (Spearman test)
+- **Jupyter:** five notebooks that run top to bottom with saved outputs
+- **Excel-ready outputs:** every aggregate in `data/processed/` is a tidy CSV that opens straight into an Excel pivot table
+- **Tableau Public:** KPI cards, category and segment bars, monthly trend, shipping by mode, with Year / Category / Segment filters
+- **Data quality:** caught and fixed a date-parsing bug that distorted every time-based result
 
-## Repository Structure
+## How to run
+
+```bash
+pip install -r requirements.txt
+python analysis.py                      # printed analysis + headline charts
+python scripts/run_notebooks.py         # regenerates data/processed/
+python scripts/run_shipping_analysis.py # shipping charts + visuals/summary.txt
+python scripts/run_sql.py               # headline numbers in SQL (SQLite, no setup)
+jupyter notebook notebooks/             # open in order 01 to 05
+```
+
+## Repository structure
 
 ```text
 superstore-sales-analysis/
-├── analysis.py
-├── README.md
-├── requirements.txt
+├── analysis.py          # Full printed analysis + headline charts
 ├── data/
-│   ├── raw/
-│   ├── processed/
-│   └── superstore_sales.csv
-├── notebooks/
-│   ├── 01_exploratory_analysis.ipynb
-│   ├── 02_aggregate_sales_by_category.ipynb
-│   ├── 03_monthly_sales_trends.ipynb
-│   ├── shipping_performance_analysis.ipynb
-│   └── superstore_analysis.ipynb
-├── scripts/
-├── docs/
-│   └── case_study.md
-└── visuals/
+│   ├── raw/             # superstore.csv (9,800 rows)
+│   └── processed/       # Category, segment and monthly aggregates
+├── notebooks/           # 01 to 05, run in order
+├── scripts/             # Regenerate outputs and charts
+├── sql/                 # key_metrics.sql + saved output
+├── docs/case_study.md   # One-page case study
+├── tableau/             # Tableau-ready dataset + build guide
+└── visuals/             # Charts, slide deck, shipping summary
 ```
 
-## Future Improvements
+## About me
 
-- Expand profitability analysis to sub-category and state level
-- Publish a finished Tableau dashboard with core KPI cards
-- Add a short business presentation deck for stakeholder walkthroughs
+I'm Phil Greene, moving into data analytics from operations, electrical and e-commerce work. I'm working toward a BS in Data Analytics at SNHU, and I build projects around the decisions a business actually has to make.
 
-## About Me
+[LinkedIn](https://www.linkedin.com/in/philgreene89) · [GitHub](https://github.com/WebCraftPhil) · [X](https://x.com/vtguy65)
 
-I am Phil Greene, an entry-level data analyst transitioning from operations, electrical, and customer-facing roles into analytics.
-
-I am currently pursuing a BS in Data Analytics at SNHU, and I am building projects that show practical business thinking, clear communication, and reliable analysis workflows.
-
-My background in independent e-commerce and operations work helps me frame analysis around real decisions, not just technical output.
-
-## Connect
-
-- LinkedIn: [Phil Greene](https://www.linkedin.com/in/philgreene89)
-- X/Twitter: [@vtguy65](https://x.com/vtguy65)
-- GitHub: [@WebCraftPhil](https://github.com/WebCraftPhil)
-
-If you are hiring for a junior data analyst role, I would be glad to connect and share more of my work.
+Hiring for a junior data analyst? I'd be glad to talk.
